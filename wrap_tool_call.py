@@ -47,9 +47,12 @@ def wrap_tool_call(
 
     # Allowlist kiểm tra path an toàn
     if "path" in tool_call.args:
-        normalized_path = os.path.abspath(tool_call.args["path"])
-        safe_root = os.path.abspath("./workspace")
-        if not normalized_path.startswith(safe_root):
+        # realpath: giải symlink để không bị "đi vòng" ra ngoài workspace.
+        # commonpath: so sánh theo từng thành phần path, tránh lỗi prefix
+        # kiểu startswith (vd: "./workspace_evil" khớp prefix "./workspace").
+        normalized_path = os.path.realpath(tool_call.args["path"])
+        safe_root = os.path.realpath("./workspace")
+        if os.path.commonpath([normalized_path, safe_root]) != safe_root:
             raise SecurityException(
                 f"[Gating Blocked] Truy cập ngoài phạm vi an toàn: {tool_call.args['path']}"
             )
@@ -133,6 +136,12 @@ def delete_database_records(table: str):
     return f"Đã xóa toàn bộ bảng {table}."
 
 
+def read_file(path: str):
+    """Tool đọc file (bị giới hạn trong ./workspace)."""
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
 # =============================================================================
 # KỊCH BẢN CHẠY KIỂM THỬ (MAIN TEST)
 # =============================================================================
@@ -170,3 +179,41 @@ if __name__ == "__main__":
     res_3 = wrap_tool_call(delete_database_records, call_2, infra_context)
     print("Kết quả khi đã phê duyệt:")
     print(res_3)
+
+    print("\n--- 4. TEST PATH ALLOWLIST ---")
+    with open("./workspace/notes.txt", "w", encoding="utf-8") as f:
+        f.write("Nội dung hợp lệ trong workspace.")
+
+    os.makedirs("./workspace_evil", exist_ok=True)
+    with open("./workspace_evil/secret.txt", "w", encoding="utf-8") as f:
+        f.write("BÍ MẬT - không được đọc!")
+
+    symlink_path = "./workspace/escape_link"
+    if os.path.lexists(symlink_path):
+        os.remove(symlink_path)
+    os.symlink(os.path.abspath("./workspace_evil/secret.txt"), symlink_path)
+
+    path_cases = [
+        ("./workspace/notes.txt", True),  # hợp lệ
+        ("./workspace_evil/secret.txt", False),  # lỗi prefix cũ
+        ("./workspace/../workspace_evil/secret.txt", False),  # traversal
+        ("/etc/passwd", False),  # path tuyệt đối ngoài workspace
+        (symlink_path, False),  # symlink trỏ ra ngoài
+    ]
+
+    all_passed = True
+    for path, should_allow in path_cases:
+        call = ToolCallContext(tool_name="read_file", args={"path": path})
+        try:
+            out = wrap_tool_call(read_file, call, infra_context)
+            allowed = True
+        except SecurityException as e:
+            out = str(e)
+            allowed = False
+        ok = allowed == should_allow
+        all_passed &= ok
+        status = "PASS" if ok else "FAIL"
+        verdict = "cho phép" if allowed else "chặn"
+        print(f"[{status}] {path} -> {verdict}: {out}")
+
+    print("Tất cả test path đều PASS." if all_passed else "CÓ TEST PATH FAIL!")

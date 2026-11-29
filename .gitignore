@@ -13,6 +13,7 @@ venv/
 # Output sinh ra khi chạy wrap_tool_call.py
 agent_artifacts/
 workspace/
+workspace_evil/
 
 # Hệ điều hành & IDE
 .DS_Store
