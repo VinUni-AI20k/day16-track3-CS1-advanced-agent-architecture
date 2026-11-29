@@ -1,0 +1,5 @@
+FROM python:3.12-slim
+WORKDIR /workspace/src
+RUN pip install --no-cache-dir requests
+# Giữ container chạy để dễ exec vào demo trực tiếp
+CMD ["sleep", "infinity"]

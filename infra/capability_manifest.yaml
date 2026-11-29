@@ -1,0 +1,20 @@
+agent_id: "self-evolving-coder-v1"
+
+# 1. Capability Manifest: Các tool được phép gọi
+allowed_tools:
+  - "read_file"
+  - "run_pytest"
+  - "http_get"
+
+# 2. Allowlist: Chỉ cho phép gọi các domain/đường dẫn cụ thể
+allowlist:
+  http_domains:
+    - "api.github.com"
+    - "pypi.org"
+  writable_paths:
+    - "/workspace/src"
+
+# 3. Budget Breaker: Ngắt mạch khi vượt giới hạn
+budget:
+  max_tool_calls_per_run: 3
+  max_cost_usd: 2.00

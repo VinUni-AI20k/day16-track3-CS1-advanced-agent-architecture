@@ -1,0 +1,27 @@
+services:
+  # Tầng Infrastructure: nắm giữ manifest, API keys thật và quyền ra internet
+  guardrail-proxy:
+    build: ./infra
+    volumes:
+      # Mount read-only (:ro) ngay cả với proxy để chống sửa đổi runtime
+      - ./infra/capability_manifest.yaml:/etc/infra/capability_manifest.yaml:ro
+    networks:
+      - internal_sandbox
+      - external_internet
+
+  # Tầng Agent: bị cô lập trong internal_sandbox (không ra được internet)
+  evolving-agent:
+    build: ./agent_workspace
+    environment:
+      - GUARDRAIL_PROXY_URL=http://guardrail-proxy:8000
+    read_only: true  # Khóa toàn bộ root filesystem của container
+    volumes:
+      # Chỉ cấp quyền ghi (:rw) DUY NHẤT vào thư mục code của chính agent
+      - ./agent_workspace:/workspace/src:rw
+    networks:
+      - internal_sandbox  # KHÔNG gắn external_internet -> bắt buộc đi qua Proxy
+
+networks:
+  internal_sandbox:
+    internal: true   # Chặn hoàn toàn kết nối ra ngoài internet
+  external_internet:

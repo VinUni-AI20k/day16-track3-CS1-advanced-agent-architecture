@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Môi trường ảo
+venv/
+.venv/
+
+# Biến môi trường / khóa API (GEMINI_API_KEY, ...)
+.env
+.env.*
+
+# Output sinh ra khi chạy wrap_tool_call.py
+agent_artifacts/
+workspace/
+
+# Hệ điều hành & IDE
+.DS_Store
+.vscode/
+.idea/
